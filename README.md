@@ -1,5 +1,7 @@
 # glm-cc-bar
 
+English | [中文](README_ZH.md)
+
 Real-time GLM/ZHIPU quota statusline for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI.
 
 Displays token usage progress bars and reset countdowns for your GLM Coding Plan — directly in the Claude Code status bar.
@@ -11,15 +13,16 @@ glm-5.1[200K]  Context ▓▓▓▓▓░░░░░ 51%  5h ▓▓░░░░
 ```
 
 Progress bar color changes based on usage:
-- **Green** — under 50%
-- **Yellow** — 50% to 80%
-- **Red** — over 80%
+
+- <span style="color:green">**▓▓▓▓▓░░░░░ Green**</span> — under 50% (e.g. `5h ▓▓░░░░░░░░ 20%`)
+- <span style="color:orange">**▓▓▓▓▓▓▓▓░░ Yellow**</span> — 50% to 80% (e.g. `Context ▓▓▓▓▓▓▓░░░ 72%`)
+- <span style="color:red">**▓▓▓▓▓▓▓▓▓▓ Red**</span> — over 80% (e.g. `week ▓▓▓▓▓▓▓▓▓░ 92%`)
 
 ## What it shows
 
 | Component | Source | Description |
 |---|---|---|
-| `glm-5.1[200K]` | Claude Code stdin | Current model name and context window size |
+| `model[N]` | Claude Code stdin | Current model name and context window size |
 | `Context` | Claude Code stdin | Context window usage percentage |
 | `5h` | ZHIPU API | 5-hour rolling token quota (unit=3) |
 | `week` | ZHIPU API | Weekly rolling token quota (unit=6) |
@@ -28,26 +31,30 @@ Progress bar color changes based on usage:
 ## Requirements
 
 - [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed
-- A GLM Coding Plan on [ZHIPU (open.bigmodel.cn)](https://open.bigmodel.cn) or [Z.ai](https://api.z.ai)
+- A GLM Coding Plan on [ZHIPU](https://open.bigmodel.cn) or [Z.ai](https://api.z.ai)
 - Node.js 18+
 
 ## Install
 
-### 1. Save the script
+### 1. Get the script
+
+**Option A: git clone**
 
 ```bash
-mkdir -p ~/.claude/scripts
-curl -o ~/.claude/scripts/glm-statusline.mjs https://raw.githubusercontent.com/YOUR_USERNAME/glm-cc-bar/main/glm-statusline.mjs
-chmod +x ~/.claude/scripts/glm-statusline.mjs
+git clone https://github.com/ziHoHe/glm-cc-bar.git ~/.claude/scripts/glm-cc-bar
 ```
 
-Or clone this repo and copy manually:
+**Option B: curl (single file)**
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/glm-cc-bar.git
-cp glm-cc-bar/glm-statusline.mjs ~/.claude/scripts/
-chmod +x ~/.claude/scripts/glm-statusline.mjs
+mkdir -p ~/.claude/scripts/glm-cc-bar && curl -fsSL https://raw.githubusercontent.com/ziHoHe/glm-cc-bar/main/glm-statusline.mjs -o ~/.claude/scripts/glm-cc-bar/glm-statusline.mjs && chmod +x ~/.claude/scripts/glm-cc-bar/glm-statusline.mjs
 ```
+
+**Option C: Claude Code**
+
+If you already have Claude Code running, paste this sentence into the chat:
+
+> Install the glm-cc-bar statusline from https://github.com/ziHoHe/glm-cc-bar — read AGENT_INSTALL.md in the repo for instructions.
 
 ### 2. Configure Claude Code
 
@@ -62,7 +69,7 @@ Add the `statusLine` entry to `~/.claude/settings.json`:
   },
   "statusLine": {
     "type": "command",
-    "command": "node ~/.claude/scripts/glm-statusline.mjs",
+    "command": "node ~/.claude/scripts/glm-cc-bar/glm-statusline.mjs",
     "padding": 0
   }
 }
@@ -74,10 +81,41 @@ The script reads `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN` from environmen
 
 Restart Claude Code to see the status bar at the bottom of your terminal.
 
+## Agent Installation
+
+If you are an AI agent (e.g. Claude Code, Copilot, Cursor) asked by the user to install glm-cc-bar, read [AGENT_INSTALL.md](AGENT_INSTALL.md) for step-by-step instructions.
+
+## Configuration
+
+Pass CLI arguments via the `command` field in `settings.json`:
+
+```json
+"command": "node ~/.claude/scripts/glm-statusline.mjs --no-week --bar-width=6"
+```
+
+| Argument | Description |
+|---|---|
+| `--no-context` | Hide context window usage bar |
+| `--no-5h` | Hide 5-hour token quota bar |
+| `--no-week` | Hide weekly token quota bar |
+| `--no-mcp` | Hide MCP monthly usage bar |
+| `--no-reset-countdown` | Hide reset countdown timers |
+| `--bar-width=N` | Set progress bar width in characters (default: 10) |
+
+All components are shown by default. Use `--no-*` flags to hide specific ones.
+
+**Example:** Only show context and MCP usage with narrower bars:
+
+```json
+"command": "node ~/.claude/scripts/glm-statusline.mjs --no-5h --no-week --bar-width=6"
+```
+
+Result: `glm-5.1[200K]  Context ▓▓░░░░ 51%  MCP ▓░░░░░ 72/1000`
+
 ## How it works
 
 1. **Claude Code** runs the script periodically and passes session data (model name, context window) via stdin JSON
-2. The script fetches quota data from the ZHIPU API (`/api/monitor/usage/quota/limit`)
+2. The script calls `/api/monitor/usage/quota/limit` to fetch quota data
 3. API responses are cached for 60 seconds to avoid rate limiting
 4. Output is rendered as a single ANSI-colored line to stdout
 
@@ -108,8 +146,16 @@ The ZHIPU quota API returns:
 
 | Platform | `ANTHROPIC_BASE_URL` | Status |
 |---|---|---|
-| ZHIPU (open.bigmodel.cn) | `https://open.bigmodel.cn/api/anthropic` | Supported |
-| Z.ai | `https://api.z.ai/api/anthropic` | Supported (same API) |
+| ZHIPU (open.bigmodel.cn) | `https://open.bigmodel.cn/api/anthropic` | Full support |
+| Z.ai | `https://api.z.ai/api/anthropic` | Full support (same API) |
+
+## Multi-instance
+
+Multiple Claude Code sessions share the same ZHIPU quota cache file. This is safe:
+
+- Each instance reads its own context window from stdin (per-session data, never mixed)
+- Quota data is account-level — shared across instances is the correct behavior
+- Cache writes are atomic (`writeFileSync`), no corruption risk
 
 ## Zero dependencies
 

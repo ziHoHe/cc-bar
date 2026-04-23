@@ -6,10 +6,13 @@
  * Format:
  *   glm-5.1[200K]  Context ▓▓▓░░░ 51%  5h ▓▓▓▓░░░░░░ 72% (resets in 2h 39m)  week ▓▓▓░░░░░░░ 54% (resets in 4d 23h)  MCP ▓░░░░░░░░░ 7% 72/1000
  *
- * API unit mapping:
- *   unit=3, number=5 → 5-hour token window
- *   unit=6, number=1 → weekly token window
- *   unit=5, number=1 → monthly MCP window
+ * CLI args (override defaults):
+ *   --no-context          Hide context bar
+ *   --no-5h               Hide 5h quota bar
+ *   --no-week             Hide weekly quota bar
+ *   --no-mcp              Hide MCP quota bar
+ *   --no-reset-countdown  Hide reset countdown timers
+ *   --bar-width=N         Set progress bar width (default: 10)
  */
 
 import https from 'https';
@@ -17,20 +20,40 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 
-const CACHE_FILE = path.join(os.homedir(), '.claude', '.glm-quota-cache.json');
+const HOME = os.homedir();
+const CACHE_FILE = path.join(HOME, '.claude', 'glm', 'quota-cache.json');
 const CACHE_TTL = 60_000;
 
 const baseUrl = process.env.ANTHROPIC_BASE_URL || '';
 const authToken = process.env.ANTHROPIC_AUTH_TOKEN || '';
 const modelEnv = process.env.ANTHROPIC_MODEL || 'GLM';
 
-if (!baseUrl || !authToken) process.exit(0);
-
 let baseDomain;
-try {
-  const u = new URL(baseUrl);
-  baseDomain = `${u.protocol}//${u.host}`;
-} catch { process.exit(0); }
+if (baseUrl) {
+  try { baseDomain = new URL(baseUrl).origin; } catch {}
+}
+
+// ---- Config from CLI args ----
+const defaults = {
+  context: true,
+  '5h': true,
+  week: true,
+  mcp: true,
+  resetCountdown: true,
+  barWidth: 10,
+};
+
+const config = { ...defaults };
+for (const arg of process.argv.slice(2)) {
+  if (arg.startsWith('--no-')) {
+    const key = arg.slice(5);
+    if (key === 'bar-width') continue;
+    if (key in config) config[key] = false;
+  } else if (arg.startsWith('--bar-width=')) {
+    const w = parseInt(arg.split('=')[1], 10);
+    if (w > 0) config.barWidth = w;
+  }
+}
 
 // ANSI colors
 const c = {
@@ -44,7 +67,8 @@ const c = {
 
 function barColor(pct) { return pct < 50 ? 'g' : pct < 80 ? 'y' : 'r'; }
 
-function renderBar(pct, w = 10) {
+function renderBar(pct, w) {
+  w = w || config.barWidth || 10;
   pct = Math.max(0, Math.min(100, pct));
   const filled = Math.round((pct / 100) * w);
   return c[barColor(pct)]('\u2593'.repeat(filled) + '\u2591'.repeat(w - filled));
@@ -67,7 +91,7 @@ function fmtCountdown(ms) {
 }
 
 function resetTag(nextResetMs) {
-  if (!nextResetMs) return '';
+  if (!nextResetMs || !config.resetCountdown) return '';
   const remaining = nextResetMs - Date.now();
   const cd = fmtCountdown(remaining);
   return cd ? c.d(` (resets in ${cd})`) : '';
@@ -129,7 +153,7 @@ function readStdin() {
     process.stdin.on('data', chunk => { data += chunk; });
     process.stdin.on('end', finish);
     process.stdin.on('error', finish);
-    setTimeout(finish, 300);
+    setTimeout(finish, 500);
   });
 }
 
@@ -137,10 +161,29 @@ function readStdin() {
 async function main() {
   const cc = await readStdin();
 
-  const model = typeof cc.model === 'string' ? cc.model
+  let model = typeof cc.model === 'string' ? cc.model
     : cc.model?.name || cc.model?.id || modelEnv;
+
+  // Strip date suffix: claude-sonnet-4-20250514 → claude-sonnet-4
+  model = model.replace(/-\d{8,}$/, '');
   const ctxTotal = cc.context_window?.total || 200000;
-  const ctxPct = parseFloat(cc.context_window?.used_percentage || 0);
+  const ctxPct = parseFloat(cc.context_window?.used_percentage) || 0;
+
+  const parts = [];
+
+  // model[200K]
+  parts.push(c.b(c.c(`${model}[${fmtCtx(ctxTotal)}]`)));
+
+  // Context
+  if (config.context) {
+    parts.push(`${c.d('Context')} ${renderBar(ctxPct)} ${ctxPct.toFixed(0)}%`);
+  }
+
+  // Quota bars — only if ZHIPU API is available
+  if (!baseDomain || !authToken) {
+    console.log(parts.join('  '));
+    return;
+  }
 
   const cached = readCache();
   let limits;
@@ -157,27 +200,22 @@ async function main() {
     }
   }
 
-  const parts = [];
-
-  // glm-5.1[200K]
-  parts.push(c.b(c.c(`${model}[${fmtCtx(ctxTotal)}]`)));
-
-  // Context ▓▓▓░░░ 51%
-  parts.push(`${c.d('Context')} ${renderBar(ctxPct)} ${ctxPct.toFixed(0)}%`);
-
   if (limits) {
     for (const l of limits) {
       const pct = l.percentage;
       const reset = l.nextResetTime ? resetTag(l.nextResetTime) : '';
 
       if (l.type === 'TOKENS_LIMIT') {
-        // unit=3 → 5h, unit=6 → week
         const label = l.unit === 6 ? 'week' : '5h';
-        parts.push(`${c.d(label)} ${renderBar(pct)} ${pct}%${reset}`);
+        if (config[label]) {
+          parts.push(`${c.d(label)} ${renderBar(pct)} ${pct}%${reset}`);
+        }
       } else if (l.type === 'TIME_LIMIT') {
-        const cur = l.currentValue ?? '?';
-        const tot = l.usage ?? '?';
-        parts.push(`${c.d('MCP')} ${renderBar(pct)} ${cur}/${tot}${reset}`);
+        if (config.mcp) {
+          const cur = l.currentValue ?? '?';
+          const tot = l.usage ?? '?';
+          parts.push(`${c.d('MCP')} ${renderBar(pct)} ${cur}/${tot}${reset}`);
+        }
       }
     }
   }
