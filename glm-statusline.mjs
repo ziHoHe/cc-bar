@@ -166,7 +166,15 @@ async function main() {
 
   // Strip date suffix: claude-sonnet-4-20250514 → claude-sonnet-4
   model = model.replace(/-\d{8,}$/, '');
-  const ctxTotal = cc.context_window?.total || 200000;
+
+  // Extract context size from model name (e.g. model[1m] → 1_000_000)
+  let ctxFromName = 0;
+  model = model.replace(/\[(\d+(?:\.\d+)?)\s*([kKmM])\]$/, (_, num, unit) => {
+    ctxFromName = parseFloat(num) * (unit.toUpperCase() === 'M' ? 1_000_000 : 1_000);
+    return '';
+  });
+
+  const ctxTotal = cc.context_window?.total || ctxFromName || 200000;
   const ctxPct = parseFloat(cc.context_window?.used_percentage) || 0;
 
   const parts = [];
