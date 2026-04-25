@@ -75,9 +75,72 @@ function renderBar(pct, w) {
 }
 
 function fmtCtx(n) {
-  if (n >= 1_000_000) return `${Math.round(n / 1_000_000)}M`;
+  if (n >= 1_000_000) {
+    const m = Math.round((n / 1_000_000) * 10) / 10;
+    return `${Number.isInteger(m) ? m.toFixed(0) : m.toFixed(1)}M`;
+  }
   if (n >= 1_000) return `${Math.round(n / 1_000)}K`;
-  return String(n);
+  return String(Math.round(n));
+}
+
+function parseTokenCount(value) {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : 0;
+  if (typeof value !== 'string') return 0;
+
+  const m = value.trim().replace(/[, _]/g, '').match(/^(\d+(?:\.\d+)?)([kKmM])?$/);
+  if (!m) return 0;
+
+  const n = parseFloat(m[1]);
+  const unit = m[2]?.toUpperCase();
+  const multiplier = unit === 'M' ? 1_000_000 : unit === 'K' ? 1_000 : 1;
+  return Number.isFinite(n) && n > 0 ? Math.round(n * multiplier) : 0;
+}
+
+function firstTokenCount(...values) {
+  for (const value of values) {
+    const n = parseTokenCount(value);
+    if (n > 0) return n;
+  }
+  return 0;
+}
+
+function currentUsageTokens(cw) {
+  const usage = cw?.current_usage;
+  if (!usage) return 0;
+
+  return (
+    parseTokenCount(usage.input_tokens) +
+    parseTokenCount(usage.cache_creation_input_tokens) +
+    parseTokenCount(usage.cache_read_input_tokens)
+  );
+}
+
+function normalizedWindowSize(n) {
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const step = n >= 1_000_000 ? 100_000 : 10_000;
+  return Math.round(n / step) * step;
+}
+
+function inferAutoCompactWindow(cw, usedTokens, contextWindowSize) {
+  const pct = parseFloat(cw?.used_percentage);
+  if (!Number.isFinite(pct) || pct <= 0 || usedTokens <= 0) return 0;
+
+  const inferred = normalizedWindowSize(usedTokens / (pct / 100));
+  if (!inferred) return 0;
+
+  return contextWindowSize > 0 ? Math.min(inferred, contextWindowSize) : inferred;
+}
+
+function contextUsageTokens(cw, contextWindowSize) {
+  const used = currentUsageTokens(cw);
+  if (used > 0) return used;
+
+  const pct = parseFloat(cw?.used_percentage);
+  if (Number.isFinite(pct) && pct > 0 && contextWindowSize > 0) {
+    return contextWindowSize * pct / 100;
+  }
+
+  return 0;
 }
 
 function fmtCountdown(ms) {
@@ -174,8 +237,41 @@ async function main() {
     return '';
   });
 
-  const ctxTotal = cc.context_window?.total || ctxFromName || 200000;
-  const ctxPct = parseFloat(cc.context_window?.used_percentage) || 0;
+  const cw = cc.context_window || {};
+  const detectedCtxWindowSize = firstTokenCount(cw.context_window_size, cw.total, ctxFromName);
+  const ctxWindowSize = detectedCtxWindowSize || 200000;
+  const autoCompactWindow = firstTokenCount(
+    process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW,
+    process.env.AUTO_COMPACT_WINDOW,
+    process.env.AUTO_COMPACT_CONTEXT_WINDOW,
+    cw.auto_compact_window,
+    cw.autoCompactWindow,
+    cw.auto_compact?.window,
+    cw.auto_compact?.context_window,
+    cw.auto_compact?.context_window_size,
+    cw.autoCompact?.window,
+    cw.autoCompact?.contextWindow,
+    cw.autoCompact?.contextWindowSize,
+    cw.compact_threshold,
+    cw.compactThreshold,
+    cc.auto_compact_window,
+    cc.autoCompactWindow,
+    cc.auto_compact?.window,
+    cc.auto_compact?.context_window,
+    cc.auto_compact?.context_window_size,
+    cc.autoCompact?.window,
+    cc.autoCompact?.contextWindow,
+    cc.autoCompact?.contextWindowSize,
+    cc.compact_threshold,
+    cc.compactThreshold,
+  );
+  const ctxUsed = contextUsageTokens(cw, ctxWindowSize);
+  const inferredAutoCompactWindow = inferAutoCompactWindow(cw, ctxUsed, ctxWindowSize);
+  const effectiveAutoCompactWindow = autoCompactWindow || inferredAutoCompactWindow;
+  const ctxTotal = effectiveAutoCompactWindow > 0
+    ? (detectedCtxWindowSize > 0 ? Math.min(effectiveAutoCompactWindow, detectedCtxWindowSize) : effectiveAutoCompactWindow)
+    : ctxWindowSize;
+  const ctxPct = ctxTotal > 0 ? Math.min(100, Math.max(0, ctxUsed / ctxTotal * 100)) : 0;
 
   const parts = [];
 
