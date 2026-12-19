@@ -5,7 +5,7 @@
 [English](README.md) | 中文
 
 ```text
-Claude Opus xhigh · demo-session · cc-bar · main · Context ▓▓▓▓▓▓▓▓░░ 82% left · 5h 74% left · weekly 61% left · 500K window
+Claude Opus xhigh · cc-bar · main · Context ▓▓▓▓▓▓▓▓░░ 82% left · 5h 74% left · weekly 61% left · 500K window
 ```
 
 旧版 GLM/ZHIPU 实现保存在 [`glm-cc-bar`](../../tree/glm-cc-bar) 分支。
@@ -14,10 +14,10 @@ Claude Opus xhigh · demo-session · cc-bar · main · Context ▓▓▓▓▓�
 
 - 只使用 Claude Code 通过 stdin 传入的 JSON。
 - 不请求任何模型提供商接口，不读取 Token，无遥测，无第三方依赖。
-- 显示模型与推理强度、会话名、项目名、Git 分支、上下文、Claude Code 原生额度、窗口大小以及 Fast 模式。
+- 显示模型与推理强度、项目名、Git 分支、上下文、Claude Code 原生额度、窗口大小以及 Fast 模式；仅当 Claude Code 提供 `session_name` 时才额外显示可读的会话标题。
 - 某个字段没有数据时直接省略，不显示占位符或过期的额度。
 - 使用参考 Codex CLI 默认深色主题设计的柔和 Catppuccin Mocha 配色；支持真彩色的终端使用 RGB 颜色，16 色终端可回退到标准 ANSI 颜色。
-- 会话名根据完整 session id 稳定取色，实现方式对应 Codex 的 thread color。
+- 当存在会话标题时，根据完整 session id 生成稳定颜色，对应 Codex 的 thread color。
 - 上下文显示为 10 格 `▓░` 长度条，填充表示剩余上下文，并随剩余量从绿色变为奶油黄、再变为玫瑰红。
 - 默认不显示 `Standard`，只有启用 Fast 模式时才在末尾显示 `Fast`。
 - 字段顺序、标签、颜色、阈值、截断长度和超时都可以通过 JSON 配置。
@@ -65,7 +65,7 @@ git clone https://github.com/ziHoHe/cc-bar.git ~/.claude/scripts/cc-bar
 | 类型 | 用途 |
 |---|---|
 | `model` | 模型名称与推理强度 |
-| `session` | `session_name`，缺失时回退到短 session id |
+| `session` | 可选的 `session_name`；没有可读标题时整段省略，默认不回退显示数字 `session_id` |
 | `project` | 项目目录名 |
 | `gitBranch` | 当前分支，分离 HEAD 时显示短提交号 |
 | `contextRemaining` | 剩余上下文百分比和可选长度条 |

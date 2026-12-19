@@ -5,9 +5,11 @@
  *
  * Claude Code sends session JSON on stdin and displays whatever this script writes to stdout.
  * The default layout mirrors a compact Codex-style bar:
- *   Model high · session-name · project · main · Context ▓▓▓▓▓▓▓▓░░ 82% left ·
+ *   Model high · project · main · Context ▓▓▓▓▓▓▓▓░░ 82% left ·
  *   5h 74% left · weekly 61% left · 500K window
  *
+ * An optional session title is shown only when Claude Code supplies a non-empty session_name.
+ * The numeric session_id is not displayed by default.
  * Fast is appended only when fast mode is enabled; inactive sessions show no mode label.
  *
  * The script is provider-agnostic:
@@ -41,7 +43,7 @@ const DEFAULT_CONFIG = {
   separator: ' · ',
   segments: [
     { type: 'model', showEffort: true, maxLength: 48 },
-    { type: 'session', fallback: 'sessionId', maxLength: 32 },
+    { type: 'session', fallback: 'none', maxLength: 32 },
     { type: 'project', maxLength: 30 },
     { type: 'gitBranch', maxLength: 48 },
     { type: 'contextRemaining', label: 'Context', suffix: '% left', bar: true, barWidth: 10, fill: 'remaining' },

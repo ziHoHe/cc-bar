@@ -2,7 +2,7 @@
   "separator": " · ",
   "segments": [
     { "type": "model", "showEffort": true, "maxLength": 48 },
-    { "type": "session", "fallback": "sessionId", "maxLength": 32 },
+    { "type": "session", "fallback": "none", "maxLength": 32 },
     { "type": "project", "maxLength": 30 },
     { "type": "gitBranch", "maxLength": 48 },
     { "type": "contextRemaining", "label": "Context", "suffix": "% left", "bar": true, "barWidth": 10, "fill": "remaining" },

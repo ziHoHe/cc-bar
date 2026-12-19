@@ -5,7 +5,7 @@ A compact, provider-agnostic status line for [Claude Code](https://code.claude.c
 English | [中文](README_ZH.md)
 
 ```text
-Claude Opus xhigh · demo-session · cc-bar · main · Context ▓▓▓▓▓▓▓▓░░ 82% left · 5h 74% left · weekly 61% left · 500K window
+Claude Opus xhigh · cc-bar · main · Context ▓▓▓▓▓▓▓▓░░ 82% left · 5h 74% left · weekly 61% left · 500K window
 ```
 
 The legacy GLM/ZHIPU implementation is preserved on the [`glm-cc-bar`](../../tree/glm-cc-bar) branch.
@@ -14,10 +14,10 @@ The legacy GLM/ZHIPU implementation is preserved on the [`glm-cc-bar`](../../tre
 
 - Uses only the JSON that Claude Code sends to status line commands on stdin.
 - No provider API calls, tokens, telemetry, or external dependencies.
-- Shows model and reasoning effort, session name, project, Git branch, context, native rate limits, context window size, and Fast mode when Claude Code provides them.
+- Shows model and reasoning effort, project, Git branch, context, native rate limits, context window size, and Fast mode when Claude Code provides them. An optional session title is shown only when `session_name` is present.
 - Hides unavailable values instead of displaying placeholders or stale quota data.
 - Uses a restrained Catppuccin Mocha palette modeled after Codex CLI's default dark theme. Truecolor terminals receive the softened RGB accents; 16-color terminals can fall back to standard ANSI colors.
-- Session names receive a stable color derived from the full session id, matching Codex's thread-color approach.
+- When present, session names receive a stable color derived from the full session id, matching Codex's thread-color approach.
 - Context uses a 10-cell `▓░` bar that represents remaining context and shifts from green to cream to rose as context gets low.
 - `Standard` is intentionally omitted. `Fast` is appended only while fast mode is enabled.
 - Layout, labels, colors, thresholds, truncation, and timeouts are configurable in JSON.
@@ -65,7 +65,7 @@ The `segments` array controls order and visibility. Each entry can include `enab
 | Type | Purpose |
 |---|---|
 | `model` | Model display name and reasoning effort |
-| `session` | `session_name`, falling back to a short session id |
+| `session` | Optional `session_name`; omitted when no name is available, so numeric `session_id` values are not displayed by default |
 | `project` | Project directory name |
 | `gitBranch` | Current branch, or a short detached HEAD hash |
 | `contextRemaining` | Remaining context percentage and optional progress bar |
