@@ -1,0 +1,55 @@
+{
+  "separator": " · ",
+  "segments": [
+    { "type": "model", "showEffort": true, "maxLength": 48 },
+    { "type": "session", "fallback": "sessionId", "maxLength": 32 },
+    { "type": "project", "maxLength": 30 },
+    { "type": "gitBranch", "maxLength": 48 },
+    { "type": "contextRemaining", "label": "Context", "suffix": "% left", "bar": true, "barWidth": 10, "fill": "remaining" },
+    { "type": "quota", "key": "five_hour", "label": "5h", "suffix": "% left" },
+    { "type": "quota", "key": "seven_day", "label": "weekly", "suffix": "% left" },
+    { "type": "contextWindow", "suffix": " window" },
+    { "type": "fastMode", "trueLabel": "Fast", "showWhenFalse": false }
+  ],
+  "colors": {
+    "separator": "#7f849c",
+    "model": "#f6e3b7",
+    "session": "thread",
+    "project": "#ace0a8",
+    "gitBranch": "#8fb4ef",
+    "contextRemaining": "auto",
+    "fiveHour": "#e991a9",
+    "weekly": "#e991a9",
+    "contextWindow": "#f2b691",
+    "fastOn": "#c9aaee",
+    "fastOff": "#7f849c",
+    "literal": "#cdd6f4",
+    "env": "#cdd6f4"
+  },
+  "thresholds": {
+    "warnBelow": 50,
+    "dangerBelow": 20,
+    "okColor": "#ace0a8",
+    "warnColor": "#f6e3b7",
+    "dangerColor": "#e991a9"
+  },
+  "git": {
+    "enabled": true,
+    "timeoutMs": 350,
+    "detachedPrefix": "@"
+  },
+  "session": {
+    "idLength": 8
+  },
+  "model": {
+    "fallbackEnv": ["ANTHROPIC_MODEL", "CLAUDE_MODEL"],
+    "fallback": "Claude"
+  },
+  "context": {
+    "windowMode": "effective",
+    "fallbackSize": 200000
+  },
+  "timeouts": {
+    "stdinMs": 500
+  }
+}
